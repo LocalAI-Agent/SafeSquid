@@ -1,69 +1,79 @@
 [build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
 
-[tool.poetry]
-name = "safesquid-agent-framework"
+[project]
+name = "safesquid"
 version = "0.1.0"
-description = "A secure, modular agent framework for building AI agents with local privacy protection and cloud-based reasoning"
-authors = ["SafeSquid Team"]
-license = "Apache-2.0"
-readme = "readme.md"
-repository = "https://github.com/your-org/SafeSquid"
-keywords = ["agent", "ai", "langgraph", "react", "privacy", "a2a", "mcp"]
+description = "Privacy-enhanced personal AI assistant framework - OpenClaw with local sanitization"
+readme = "README.md"
+license = {text = "AGPL-3.0"}
+requires-python = ">=3.10"
+authors = [
+    {name = "SafeSquid Team", email = "safe-squid@example.com"}
+]
+keywords = [
+    "ai",
+    "assistant",
+    "privacy",
+    "local-first",
+    "openclaw",
+    "agent",
+    "llm"
+]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
+    "License :: OSI Approved :: GNU Affero General Public License v3",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
 ]
 
-[tool.poetry.dependencies]
-python = "^3.10"
+dependencies = [
+    # Core
+    "pydantic>=2.0",
+    "pyyaml>=6.0",
+    
+    # Agent & LLM
+    "langgraph>=0.0.1",
+    "openai>=1.0",
+    
+    # Memory (sqlite3 is built-in)
+    "sqlite-vec>=0.1.0",
+    
+    # NER (Named Entity Recognition for sanitization) - optional
+    "transformers>=4.30; extra == 'ml'",
+    "torch>=2.0; extra == 'ml'",
+    
+    # MCP
+    "httpx>=0.25",
+    
+    # Utils
+    "python-dotenv>=1.0",
+    "click>=8.0",
+]
 
-# Agent framework
-langgraph = "^0.2.0"
-langchain = "^0.3.0"
-langchain-core = "^0.3.0"
-langchain-openai = "^0.2.0"
-langsmith = "^0.1.0"
+[project.optional-dependencies]
+ml = [
+    "transformers>=4.30",
+    "torch>=2.0",
+]
+dev = [
+    "pytest>=7.0",
+    "pytest-asyncio>=0.21",
+    "black>=23.0",
+    "ruff>=0.1.0",
+    "mypy>=1.0",
+]
 
-# MCP (Model Context Protocol)
-mcp = "^1.0.0"
+[project.scripts]
+safesquid = "safesquid.cli.main:cli"
 
-# Memory - Redis
-redis = "^5.0.0"
-
-# Memory - Vector DB
-pymilvus = "^2.4.0"
-# qdrant-client = "^1.7.0"  # Alternative to Milvus
-
-# HTTP client
-httpx = "^0.27.0"
-aiohttp = "^3.9.0"
-
-# Data validation
-pydantic = "^2.0.0"
-pydantic-settings = "^2.0.0"
-
-# Utilities
-python-dotenv = "^1.0.0"
-uuid6 = "^2024.1.0"
-
-[tool.poetry.group.dev.dependencies]
-pytest = "^8.0.0"
-pytest-asyncio = "^0.23.0"
-pytest-cov = "^4.0.0"
-black = "^24.0.0"
-ruff = "^0.3.0"
-mypy = "^1.8.0"
-pre-commit = "^3.6.0"
-
-[tool.poetry.group.examples.dependencies]
-python-dotenv = "^1.0.0"
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["safesquid*"]
 
 [tool.black]
 line-length = 100
@@ -71,16 +81,9 @@ target-version = ["py310", "py311", "py312"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
-select = ["E", "F", "I", "N", "W", "UP"]
+select = ["E", "F", "W", "I"]
 
 [tool.mypy]
 python_version = "3.10"
-strict = true
 warn_return_any = true
-warn_unused_ignores = true
-
-[tool.pytest.ini_options]
-asyncio_mode = "auto"
-testpaths = ["tests"]
-addopts = "-v --cov=agent_framework --cov-report=term-missing"
+warn_unused_configs = true

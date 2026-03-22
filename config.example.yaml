@@ -1,0 +1,145 @@
+# SafeSquid Configuration
+
+# SafeSquid - Privacy-enhanced personal AI assistant
+# https://github.com/safe-squid/SafeSquid
+
+# -----------------------------------------------------------------------------
+# Local Safety Processor
+# -----------------------------------------------------------------------------
+# Handles sensitive information sanitization before sending to cloud LLM.
+#
+# Modes:
+#   ner        - Lightweight NER model (dslim/bert-base-NER)
+#                Fast (<100ms), low memory (<500MB), recommended for most users
+#   qwen1.5b   - Standard mode (Qwen2.5-1.5B)
+#                Balanced (<300ms, 1-2GB memory)
+#   qwen7b     - High accuracy mode (Qwen2.5-7B)
+#                Best accuracy (<500ms, 4-8GB memory)
+# -----------------------------------------------------------------------------
+local_processor:
+  model: "ner"           # ner | qwen1.5b | qwen7b
+  sandbox: true          # Enable sandbox for tool execution
+
+# -----------------------------------------------------------------------------
+# Reasoning Engine
+# -----------------------------------------------------------------------------
+# Cloud LLM configuration for ReAct reasoning.
+# Supports any OpenAI-compatible API:
+#   - OpenAI: https://api.openai.com/v1
+#   - vLLM: http://localhost:8000/v1
+#   - Ollama: http://localhost:11434/v1
+# -----------------------------------------------------------------------------
+reasoning:
+  model: "openai"
+  base_url: "https://api.openai.com/v1"
+  api_key: ${OPENAI_API_KEY}  # Set via environment variable
+  model_name: "gpt-4o"
+  
+  # Optional parameters
+  params:
+    temperature: 0.7
+    max_tokens: 2048
+
+# -----------------------------------------------------------------------------
+# Memory System (OpenClaw Compatible)
+# -----------------------------------------------------------------------------
+# Multi-layer memory design:
+#   - Short-term: Conversation history (SQLite)
+#   - Long-term: Important facts (Vector DB)
+#   - User profile: User information
+#   - Knowledge base: User documents
+# -----------------------------------------------------------------------------
+memory:
+  short_term:
+    backend: "sqlite"
+    path: "./data/short_term.db"
+  
+  long_term:
+    backend: "sqlite_vec"
+    path: "./data/long_term.db"
+  
+  # User profile storage
+  profile_path: "./data/profile.json"
+  
+  # Knowledge base directory
+  knowledge_base: "./data/knowledge"
+
+# -----------------------------------------------------------------------------
+# MCP (Model Context Protocol) Servers
+# -----------------------------------------------------------------------------
+# Connect to external tools and services via MCP.
+# Supports:
+#   - sse: Cloud services (HTTP/SSE transport)
+#   - stdio: Local services (stdin/stdout transport)
+# -----------------------------------------------------------------------------
+mcp:
+  servers:
+    # Example: Cloud search service
+    # - name: "search"
+    #   transport: "sse"
+    #   url: "https://api.example.com/mcp"
+    #   headers:
+    #     Authorization: "Bearer ${SEARCH_API_KEY}"
+    
+    # Example: Local file system service
+    # - name: "filesystem"
+    #   transport: "stdio"
+    #   command: "mcp-server-filesystem"
+    #   args: ["/home/user/Documents"]
+
+# -----------------------------------------------------------------------------
+# Tool Configuration
+# -----------------------------------------------------------------------------
+tools:
+  # Built-in tools configuration
+  builtin:
+    sandbox: true
+    allowed_paths:
+      - "./data"
+    network_allowed: false
+  
+  # MCP tool configuration
+  mcp:
+    timeout: 30  # seconds
+
+# -----------------------------------------------------------------------------
+# Audit Logging
+# -----------------------------------------------------------------------------
+# Records all operations for traceability.
+# -----------------------------------------------------------------------------
+audit:
+  enabled: true
+  path: "./data/audit.db"
+  retention_days: 30  # Keep logs for 30 days
+
+# -----------------------------------------------------------------------------
+# Session Management
+# -----------------------------------------------------------------------------
+session:
+  # Placeholder mapping TTL (time-to-live)
+  placeholder_ttl: 1800  # 30 minutes
+  
+  # Session cleanup
+  cleanup_on_exit: false
+
+# -----------------------------------------------------------------------------
+# Performance Tuning
+# -----------------------------------------------------------------------------
+performance:
+  # Memory limits
+  max_memory_mb: 4096
+  
+  # Connection pools
+  http_max_connections: 20
+  
+  # Caching
+  cache_enabled: true
+  cache_size_mb: 512
+
+# -----------------------------------------------------------------------------
+# Logging
+# -----------------------------------------------------------------------------
+logging:
+  level: "INFO"  # DEBUG | INFO | WARNING | ERROR
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "./logs/safesquid.log"
