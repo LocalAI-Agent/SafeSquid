@@ -24,12 +24,71 @@ class SessionState(Enum):
     CLOSED = "closed"
 
 
+class SessionLinkType(Enum):
+    """Types of session links."""
+    PARENT = "parent"      # Parent session (spawned sub-sessions)
+    CHILD = "child"        # Child session (spawned from parent)
+    RELATED = "related"    # Related task session
+
+
+class TaskContext:
+    """Task context for a session."""
+    
+    def __init__(
+        self,
+        task_id: Optional[str] = None,
+        task_type: str = "general",
+        task_goal: str = "",
+        subagent_assigned: Optional[str] = None,
+        progress: int = 0,
+        status: str = "pending",
+    ):
+        self.task_id = task_id or f"task_{uuid.uuid4().hex[:12]}"
+        self.task_type = task_type
+        self.task_goal = task_goal
+        self.subagent_assigned = subagent_assigned
+        self.progress = progress
+        self.status = status
+    
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "task_type": self.task_type,
+            "task_goal": self.task_goal,
+            "subagent_assigned": self.subagent_assigned,
+            "progress": self.progress,
+            "status": self.status,
+        }
+    
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> 'TaskContext':
+        return cls(
+            task_id=data.get("task_id"),
+            task_type=data.get("task_type", "general"),
+            task_goal=data.get("task_goal", ""),
+            subagent_assigned=data.get("subagent_assigned"),
+            progress=data.get("progress", 0),
+            status=data.get("status", "pending"),
+        )
+
+
+@dataclass
+class SessionLink:
+    """Represents a link to another session."""
+    session_id: str
+    link_type: SessionLinkType
+    created_at: float = field(default_factory=time.time)
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
 @dataclass
 class SessionConfig:
     """Configuration for session management."""
     idle_timeout_seconds: int = 1800  # 30 minutes
     max_sessions_per_user: int = 10
     enable_persistence: bool = False
+    enable_session_linking: bool = True
+    max_linked_sessions: int = 5
 
 
 @dataclass
@@ -43,6 +102,35 @@ class Session:
     metadata: Dict[str, Any] = field(default_factory=dict)
     context: Dict[str, Any] = field(default_factory=dict)
     message_count: int = 0
+    task_context: Optional[TaskContext] = None
+    linked_sessions: List[SessionLink] = field(default_factory=list)
+    
+    def get_task_context(self) -> TaskContext:
+        """Get or create task context for this session."""
+        if self.task_context is None:
+            self.task_context = TaskContext()
+        return self.task_context
+    
+    def set_task_context(self, task_context: TaskContext) -> None:
+        """Set task context for this session."""
+        self.task_context = task_context
+    
+    def link_session(self, session_id: str, link_type: SessionLinkType, 
+                     metadata: Optional[Dict[str, Any]] = None) -> None:
+        """Link another session to this one."""
+        self.linked_sessions.append(SessionLink(
+            session_id=session_id,
+            link_type=link_type,
+            metadata=metadata or {},
+        ))
+    
+    def get_linked_sessions(self, 
+                           link_type: Optional[SessionLinkType] = None) -> List[str]:
+        """Get list of linked session IDs."""
+        if link_type:
+            return [s.session_id for s in self.linked_sessions 
+                    if s.link_type == link_type]
+        return [s.session_id for s in self.linked_sessions]
 
     def is_expired(self, timeout_seconds: int) -> bool:
         """Check if session has expired due to inactivity."""

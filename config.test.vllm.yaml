@@ -1,0 +1,126 @@
+# SafeSquid vLLM + Qwen-3B Test Configuration
+# For local sanitization with Qwen2.5-3B-Instruct model
+
+{
+  "version": "0.1.0-test",
+  
+  "agents": {
+    "defaults": {
+      "workspace": "./data/test_workspace",
+      "model": "Qwen2.5-3B-Instruct",
+      "provider": "vllm",
+      "maxTokens": 2048,
+      "temperature": 0.1,
+      "maxToolIterations": 5
+    }
+  },
+
+  "channels": {
+    "console": {
+      "enabled": true,
+      "prompt": "Test: ",
+      "responsePrefix": "Result: "
+    }
+  },
+
+  "providers": {
+    "vllm": {
+      "apiKey": "vllm-test-key",
+      "apiBase": "http://localhost:8000/v1",
+      "timeout": 120,
+      "retryAttempts": 1
+    }
+  },
+
+  "local_processor": {
+    "enabled": true,
+    "model": "qwen1.5b",
+    "modelPath": "Qwen/Qwen2.5-3B-Instruct",
+    "backend": "vllm",
+    "vllmConfig": {
+      "tensorParallelSize": 1,
+      "gpuMemoryUtilization": 0.5,
+      "maxNumBatchedTokens": 256,
+      "maxNumSeqs": 16,
+      "enforceEager": true,
+      "swapSpace": 2
+    },
+    "sandbox": false,
+    "entities": {
+      "email": {
+        "enabled": true,
+        "pattern": "[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}",
+        "placeholder": "[EMAIL:{index}]"
+      },
+      "phone": {
+        "enabled": true,
+        "pattern": "\\+?[1-9]\\d{1,14}",
+        "placeholder": "[PHONE:{index}]"
+      },
+      "person": {
+        "enabled": true,
+        "modelTag": "PERSON",
+        "placeholder": "[PERSON:{index}]"
+      },
+      "location": {
+        "enabled": true,
+        "modelTag": "GPE",
+        "placeholder": "[LOCATION:{index}]"
+      },
+      "organization": {
+        "enabled": true,
+        "modelTag": "ORG",
+        "placeholder": "[ORG:{index}]"
+      }
+    }
+  },
+
+  "memory": {
+    "shortTerm": {
+      "backend": "sqlite",
+      "path": "./data/test_memory.db",
+      "maxMessages": 20
+    },
+    "longTerm": {
+      "backend": "sqlite_vec",
+      "path": "./data/test_vector.db"
+    }
+  },
+
+  "subagents": {
+    "enabled": true,
+    "sessionAware": {
+      "enabled": true,
+      "defaultPoolSize": 1
+    },
+    "specializations": [
+      {
+        "type": "research",
+        "count": 1,
+        "maxConcurrentTasks": 2,
+        "timeoutSeconds": 120
+      }
+    ],
+    "cache": {
+      "enabled": true,
+      "maxSize": 100,
+      "ttlSeconds": 300
+    }
+  },
+
+  "streaming": {
+    "enabled": false,
+    "displayMode": "silent"
+  },
+
+  "audit": {
+    "enabled": true,
+    "path": "./data/test_audit.db",
+    "retentionDays": 1
+  },
+
+  "logging": {
+    "level": "DEBUG",
+    "file": "./logs/test_safesquid.log"
+  }
+}

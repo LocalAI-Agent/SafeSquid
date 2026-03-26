@@ -2,14 +2,17 @@
 Web Channel
 
 HTTP/WebSocket-based channel for web interface integration.
+Supports streaming responses (Gemini CLI mode).
 """
 
 import asyncio
+import json
 import logging
-from typing import Any, Dict, Optional, Callable
+from typing import Any, AsyncIterator, Dict, Optional, Callable
 from dataclasses import dataclass
 
 from .base import Channel, Message
+from ..core.stream import StreamEvent, StreamEventType
 
 
 logger = logging.getLogger(__name__)
@@ -195,6 +198,87 @@ class WebSocketChannel(WebChannel):
             })
         except Exception as e:
             logger.error(f"WebSocket send error: {e}")
+            raise
+
+    async def process_stream(self, raw_message: str) -> None:
+        """
+        Process message with streaming output (Gemini CLI mode).
+        
+        Sends WebSocket messages for each event type:
+        - status: Status updates
+        - tool_call: Tool invocation
+        - token: Individual tokens for typewriter effect
+        - done: Stream complete
+        """
+        session_id = self.get_session_id()
+        
+        # Sanitize input
+        sanitized_text, mappings = self.sanitizer.sanitize(raw_message)
+        
+        # Store mappings
+        for placeholder, info in mappings.items():
+            self.mapper.add_mapping(
+                session_id=session_id,
+                placeholder=placeholder,
+                value=info["value"],
+                category=info["category"],
+            )
+        
+        # Check if agent has streaming support
+        if hasattr(self.agent, 'run_stream'):
+            async for event in self.agent.run_stream(
+                user_input=sanitized_text,
+                session_id=session_id,
+            ):
+                # Skip hidden events
+                if not event.visible:
+                    continue
+                
+                # Build WebSocket message
+                ws_message = {
+                    "type": event.type.value,
+                    "session_id": session_id,
+                    "timestamp": event.timestamp,
+                }
+                
+                # Add event-specific data
+                if event.type == StreamEventType.STATUS:
+                    ws_message["status"] = event.data
+                
+                elif event.type == StreamEventType.TOOL_CALL:
+                    ws_message["tool_name"] = event.data.get("tool_name")
+                    ws_message["arguments"] = event.data.get("arguments")
+                
+                elif event.type == StreamEventType.TOOL_PROGRESS:
+                    ws_message["progress"] = event.data.get("progress")
+                    ws_message["message"] = event.data.get("message")
+                
+                elif event.type == StreamEventType.TOOL_RESULT:
+                    ws_message["summary"] = event.data.get("summary")
+                
+                elif event.type == StreamEventType.TOKEN:
+                    ws_message["token"] = event.data
+                
+                elif event.type == StreamEventType.ERROR:
+                    ws_message["error"] = event.data.get("error")
+                
+                # Send via WebSocket
+                await self._websocket.send_json(ws_message)
+            
+            # Send done marker
+            await self._websocket.send_json({
+                "type": "done",
+                "session_id": session_id,
+            })
+        
+        else:
+            # Fallback to non-streaming mode
+            response = await self.process(raw_message)
+            await self._websocket.send_json({
+                "type": "response",
+                "text": response,
+                "session_id": session_id,
+            })
             raise
 
     async def receive(self) -> Message:
