@@ -92,14 +92,48 @@ warn_unused_configs = true
 
 # Pytest Configuration
 [tool.pytest.ini_options]
-asyncio_mode = "auto"
+# Test discovery
 testpaths = ["tests"]
 python_files = "test_*.py"
 python_functions = "test_*"
-addopts = "-v --tb=short"
-# Run tests in sequence to avoid SQLite locking issues
-# Use -n auto for parallel execution if needed
+python_classes = "Test*"
+
+# Async support
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+# Output format
+addopts = "-v --tb=short --strict-markers"
+markers = [
+    "unit: Unit tests (fast, isolated)",
+    "integration: Integration tests (multiple components)",
+    "slow: Slow running tests",
+    "llm: Tests requiring LLM API access",
+    "vllm: Tests requiring local vLLM service",
+]
+
+# Test execution - sequential to avoid SQLite locking
 numprocesses = 0
+
+# Timeout for async tests
+timeout = 300
+
+# Coverage settings
+[tool.coverage.run]
+source = ["safesquid"]
+omit = [
+    "*/tests/*",
+    "*/__pycache__/*",
+    "*/.venv/*",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise AssertionError",
+    "if TYPE_CHECKING:",
+]
 
 # UV Configuration (using dependency-groups)
 [dependency-groups]
