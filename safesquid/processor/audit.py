@@ -153,22 +153,46 @@ class AuditLogger:
     def clear_old(self, days: int = 30) -> int:
         """
         Clear old audit logs.
-        
+
         Args:
             days: Keep logs newer than this many days
-            
+
         Returns:
             Number of deleted entries
         """
         cutoff = datetime.utcnow()
         cutoff = cutoff.replace(day=cutoff.day - days)
-        
+
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.execute(
                 "DELETE FROM audit_log WHERE timestamp < ?",
                 (cutoff.isoformat(),)
             )
             deleted = cursor.rowcount
-        
+
         logger.info(f"Cleared {deleted} audit logs older than {days} days")
         return deleted
+
+    async def log_restoration(
+        self,
+        session_id: str,
+        placeholder: str,
+        tool: str,
+    ) -> None:
+        """
+        Log a placeholder restoration operation.
+
+        Args:
+            session_id: Session identifier
+            placeholder: Placeholder that was restored
+            tool: Tool name where restoration occurred
+        """
+        self.log(
+            operation="restoration",
+            session_id=session_id,
+            details={
+                "placeholder": placeholder,
+                "tool": tool,
+            },
+            result="success",
+        )

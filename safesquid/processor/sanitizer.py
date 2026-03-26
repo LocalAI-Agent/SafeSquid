@@ -98,7 +98,7 @@ class Sanitizer:
     def _detect_entities(self, text: str) -> List[Entity]:
         """Detect sensitive entities in text."""
         entities = []
-        
+
         # Try NER model first
         if self._model is not None and self.mode == "ner":
             try:
@@ -114,11 +114,17 @@ class Sanitizer:
                         ))
             except Exception as e:
                 print(f"NER model error: {e}")
+
+        # Always use regex patterns as complement (not just fallback)
+        regex_entities = self._regex_detect(text)
         
-        # Fallback to regex patterns
-        if not entities:
-            entities = self._regex_detect(text)
-        
+        # Merge entities, avoiding duplicates
+        existing_texts = {e.text for e in entities}
+        for entity in regex_entities:
+            if entity.text not in existing_texts:
+                entities.append(entity)
+                existing_texts.add(entity.text)
+
         return entities
     
     def _map_ner_type(self, ner_type: str) -> Optional[str]:
