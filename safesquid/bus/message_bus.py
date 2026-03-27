@@ -267,6 +267,14 @@ class EventBus:
             return True
         return False
 
+    def has_listeners(self, event: str) -> bool:
+        """Check if event has listeners."""
+        return event in self._listeners and len(self._listeners[event]) > 0
+
+    def listener_count(self, event: str) -> int:
+        """Get number of listeners for an event."""
+        return len(self._listeners.get(event, []))
+
     async def emit(self, event: str, *args: Any, **kwargs: Any) -> None:
         """Emit an event to all listeners."""
         if event not in self._listeners:
