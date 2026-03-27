@@ -20,6 +20,8 @@ from safesquid.processor import (
     ToolExecutor,
 )
 
+from safesquid.storage import SQLiteStorage
+
 
 class TestPlaceholderContext:
     """Tests for PlaceholderContext class."""
