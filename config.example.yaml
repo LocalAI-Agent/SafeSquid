@@ -11,13 +11,20 @@
 # Modes:
 #   ner        - Lightweight NER model (dslim/bert-base-NER)
 #                Fast (<100ms), low memory (<500MB), recommended for most users
-#   qwen1.5b   - Standard mode (Qwen2.5-1.5B)
+#   qwen1.5b   - Standard mode (Qwen2.5-1.5B-Instruct)
 #                Balanced (<300ms, 1-2GB memory)
-#   qwen7b     - High accuracy mode (Qwen2.5-7B)
+#   qwen3b     - Improved accuracy mode (Qwen2.5-3B-Instruct)
+#                Better accuracy (~600ms, ~6GB memory), recommended for GPU
+#   qwen7b     - High accuracy mode (Qwen2.5-7B-Instruct)
 #                Best accuracy (<500ms, 4-8GB memory)
+#
+# WSL2 GPU Note: If you encounter "GPU access blocked" error:
+#   1. Run in Windows PowerShell (Admin): wsl --shutdown
+#   2. Restart WSL and verify: nvidia-smi
+#   3. If still failing, reinstall NVIDIA drivers on Windows
 # -----------------------------------------------------------------------------
 local_processor:
-  model: "ner"           # ner | qwen1.5b | qwen7b
+  model: "ner"           # ner | qwen1.5b | qwen3b | qwen7b
   sandbox: true          # Enable sandbox for tool execution
 
 # -----------------------------------------------------------------------------
