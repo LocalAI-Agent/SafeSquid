@@ -75,7 +75,7 @@ SafeOcto/
 
 ### 1. Sanitizer (`processor/sanitizer.py`)
 - Uses NER (Named Entity Recognition) to detect sensitive entities
-- Supports multiple modes: `ner` (BERT-based), `qwen1.5b`, `qwen7b`
+- Supports multiple modes: `ner` (BERT-based), `qwen1.5b`, `qwen3b`, `qwen7b`
 - Regex fallback for common patterns (email, phone, ID numbers)
 - Secondary sanitization for external service outputs
 
@@ -148,7 +148,7 @@ Key configuration sections in `config.yaml`:
 ```yaml
 # Local processor (privacy layer)
 local_processor:
-  model: "ner"           # ner | qwen1.5b | qwen7b
+  model: "ner"           # ner | qwen1.5b | qwen3b | qwen7b
   sandbox: true
 
 # Cloud LLM for reasoning
@@ -212,8 +212,75 @@ from .config import ConfigManager
 | Mode | Model | Memory | Latency | Best For |
 |------|-------|--------|---------|----------|
 | `ner` | dslim/bert-base-NER | <500MB | <100ms | Low-end devices |
-| `qwen1.5b` | Qwen2.5-1.5B | 1-2GB | <300ms | Most users |
-| `qwen7b` | Qwen2.5-7B | 4-8GB | <500ms | High accuracy needs |
+| `qwen1.5b` | Qwen2.5-1.5B-Instruct | 1-2GB | <300ms | Most users |
+| `qwen3b` | Qwen2.5-3B-Instruct | ~6GB | <600ms | Balanced accuracy/performance |
+| `qwen7b` | Qwen2.5-7B-Instruct | 4-8GB | <500ms | High accuracy needs |
+
+### Qwen Model Comparison
+
+- **Qwen2.5-1.5B-Instruct**: Fastest Qwen mode, suitable for systems with limited GPU memory
+- **Qwen2.5-3B-Instruct**: Best balance between accuracy and performance, recommended for GPU users
+- **Qwen2.5-7B-Instruct**: Highest accuracy for complex NER tasks, requires more GPU memory
+
+## WSL2 GPU Troubleshooting
+
+If you encounter the error `Failed to initialize NVML: GPU access blocked by the operating system`:
+
+### Solution 1: Restart WSL (Most Common Fix)
+
+1. **In Windows PowerShell (Admin)**, run:
+   ```powershell
+   wsl --shutdown
+   ```
+
+2. **Restart WSL** and open your terminal again
+
+3. **Verify GPU access**:
+   ```bash
+   nvidia-smi
+   ```
+   You should see your GPU listed with driver version and memory info
+
+### Solution 2: Reinstall NVIDIA Drivers
+
+If Solution 1 doesn't work:
+
+1. **On Windows**, download and install the latest NVIDIA drivers from:
+   - [NVIDIA Driver Downloads](https://www.nvidia.com/Download/index.aspx)
+
+2. **Restart Windows** after installation
+
+3. **In WSL**, verify with:
+   ```bash
+   nvidia-smi
+   ```
+
+### Solution 3: Check WSL2 Version
+
+Ensure you're running WSL2 (not WSL1):
+
+```bash
+wsl --list --verbose
+```
+
+If needed, convert to WSL2:
+```powershell
+wsl --set-version <distro-name> 2
+```
+
+### Running Tests Without GPU
+
+If GPU is unavailable, the sanitizer will automatically fall back to CPU mode (slower but functional):
+
+```bash
+# Test will run on CPU
+python test_qwen3b_sanitize.py
+```
+
+For faster CPU-only inference, consider using the `ner` mode instead:
+```bash
+safesquid run --config ./config.yaml  # with local_processor.model: "ner"
+```
 
 ## Key Design Patterns
 
