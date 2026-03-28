@@ -3,7 +3,12 @@
     "allow": [
       "Bash(mkdir *)",
       "Bash(python *)",
-      "Bash(python3 *)"
+      "Bash(python3 *)",
+      "Bash(.venv/bin/python *)",
+      "Bash(rm *)",
+      "Bash(git reset *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
     ]
   },
   "$version": 3
