@@ -11,13 +11,20 @@
 # Modes:
 #   ner        - Lightweight NER model (dslim/bert-base-NER)
 #                Fast (<100ms), low memory (<500MB), recommended for most users
-#   qwen1.5b   - Standard mode (Qwen2.5-1.5B)
+#   qwen1.5b   - Standard mode (Qwen2.5-1.5B-Instruct)
 #                Balanced (<300ms, 1-2GB memory)
-#   qwen7b     - High accuracy mode (Qwen2.5-7B)
+#   qwen3b     - Improved accuracy mode (Qwen2.5-3B-Instruct)
+#                Better accuracy (~600ms, ~6GB memory), recommended for GPU
+#   qwen7b     - High accuracy mode (Qwen2.5-7B-Instruct)
 #                Best accuracy (<500ms, 4-8GB memory)
+#
+# WSL2 GPU Note: If you encounter "GPU access blocked" error:
+#   1. Run in Windows PowerShell (Admin): wsl --shutdown
+#   2. Restart WSL and verify: nvidia-smi
+#   3. If still failing, reinstall NVIDIA drivers on Windows
 # -----------------------------------------------------------------------------
 local_processor:
-  model: "ner"           # ner | qwen1.5b | qwen7b
+  model: "ner"           # ner | qwen1.5b | qwen3b | qwen7b
   sandbox: true          # Enable sandbox for tool execution
 
 # -----------------------------------------------------------------------------
@@ -118,9 +125,131 @@ audit:
 session:
   # Placeholder mapping TTL (time-to-live)
   placeholder_ttl: 1800  # 30 minutes
-  
+
   # Session cleanup
   cleanup_on_exit: false
+  
+  # Session linking (for related tasks)
+  enable_session_linking: true
+  max_linked_sessions: 5
+
+# -----------------------------------------------------------------------------
+# Subagent System
+# -----------------------------------------------------------------------------
+# Background task execution with specialized subagents.
+# Each subagent type handles specific task categories for better efficiency.
+#
+# Specializations:
+#   - general: Default, handles any task
+#   - research: Web search, information gathering
+#   - writing: Email drafting, content creation
+#   - coding: Code generation, debugging
+#   - analysis: Data analysis, summarization
+# -----------------------------------------------------------------------------
+subagents:
+  enabled: true
+  
+  # Session-aware pool configuration
+  session_aware:
+    enabled: true
+    default_pool_size: 2  # Number of general subagents if no specializations
+  
+  # Specialized subagent configuration
+  specializations:
+    - type: "research"
+      count: 1
+      max_concurrent_tasks: 3
+      timeout_seconds: 600
+      enable_logging: true
+    
+    - type: "writing"
+      count: 2
+      max_concurrent_tasks: 5
+      timeout_seconds: 300
+      enable_logging: true
+    
+    - type: "coding"
+      count: 1
+      max_concurrent_tasks: 2
+      timeout_seconds: 900
+      enable_logging: true
+    
+    - type: "analysis"
+      count: 1
+      max_concurrent_tasks: 3
+      timeout_seconds: 300
+      enable_logging: true
+  
+  # Task orchestration
+  orchestration:
+    enabled: true
+    max_concurrent_subtasks: 5
+    default_timeout_seconds: 300
+  
+  # Session affinity (prefer same subagent for same session)
+  session_affinity: true
+
+  # Task cleanup
+  cleanup:
+    enabled: true
+    max_age_seconds: 3600  # Clean up completed tasks after 1 hour
+
+# -----------------------------------------------------------------------------
+# Streaming Response (Gemini CLI Mode)
+# -----------------------------------------------------------------------------
+# Real-time streaming output with typewriter effect.
+# 
+# Display modes:
+#   gemini_cli  - Show tool calls + progress, hide reasoning thoughts (recommended)
+#   verbose     - Show full ReAct process (Thought, Action, Observation)
+#   silent      - Only show final response
+#
+# Visible events (gemini_cli mode):
+#   - status: Status indicators ("Thinking...", "Executing tool...")
+#   - tool_call: Tool name and arguments
+#   - tool_progress: Progress updates for long operations
+#   - tool_result: Tool execution summary
+#   - token: LLM output tokens (typewriter effect)
+#
+# Hidden events (gemini_cli mode):
+#   - thought: Internal reasoning process
+#   - observation: Detailed tool output
+# -----------------------------------------------------------------------------
+streaming:
+  enabled: true
+  
+  # Display mode
+  display_mode: "gemini_cli"  # gemini_cli | verbose | silent
+  
+  # Event visibility control (gemini_cli mode)
+  visible_events:
+    - status
+    - tool_call
+    - tool_progress
+    - token
+    - tool_result
+  
+  hidden_events:
+    - thought
+    - observation
+  
+  # Performance settings
+  token_buffer_size: 1      # Tokens to buffer before streaming (1 = real-time)
+  status_update_interval: 0.5  # Minimum seconds between status updates
+  
+  # Channel-specific settings
+  channels:
+    console:
+      enabled: true
+      show_emoji: true  # Show emoji icons (⚙ 🔧 ✅)
+    
+    websocket:
+      enabled: true
+      include_timestamps: true
+    
+    http_sse:
+      enabled: true
+      cors_origins: ["*"]  # Allowed origins for SSE
 
 # -----------------------------------------------------------------------------
 # Performance Tuning

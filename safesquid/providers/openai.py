@@ -4,8 +4,9 @@ OpenAI-compatible LLM Provider
 Supports OpenAI, vLLM, Ollama, and any OpenAI-compatible API.
 """
 
+import json
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional
 
 import httpx
 
@@ -91,22 +92,22 @@ class OpenAIProvider(LLMProvider):
     async def chat(self, messages: List[Dict[str, str]], **kwargs) -> str:
         """
         Generate a chat completion.
-        
+
         Args:
             messages: List of message dicts with 'role' and 'content'
             **kwargs: Additional parameters
-            
+
         Returns:
             Generated response
         """
         client = await self._get_client()
-        
+
         payload = {
             "model": self.model_name,
             "messages": messages,
             **kwargs
         }
-        
+
         try:
             response = await client.post("/chat/completions", json=payload)
             response.raise_for_status()
@@ -115,6 +116,64 @@ class OpenAIProvider(LLMProvider):
         except httpx.HTTPError as e:
             logger.error(f"Chat API error: {e}")
             raise RuntimeError(f"LLM chat completion failed: {e}")
+
+    async def chat_stream(
+        self, 
+        messages: List[Dict[str, str]], 
+        **kwargs
+    ) -> AsyncIterator[str]:
+        """
+        Generate a streaming chat completion.
+        
+        Gemini CLI mode: Yields tokens as they arrive for real-time display.
+
+        Args:
+            messages: List of message dicts with 'role' and 'content'
+            **kwargs: Additional parameters (temperature, max_tokens, etc.)
+
+        Yields:
+            Generated tokens (strings)
+            
+        Raises:
+            RuntimeError: If streaming fails
+        """
+        client = await self._get_client()
+
+        payload = {
+            "model": self.model_name,
+            "messages": messages,
+            "stream": True,  # Enable streaming
+            **kwargs
+        }
+
+        try:
+            async with client.stream("POST", "/chat/completions", json=payload) as response:
+                response.raise_for_status()
+                
+                async for line in response.aiter_lines():
+                    # Skip empty lines and DONE marker
+                    if not line.strip() or line == "data: [DONE]":
+                        continue
+                    
+                    # Parse SSE data
+                    if line.startswith("data: "):
+                        chunk_data = line[6:]  # Remove "data: " prefix
+                        try:
+                            chunk = json.loads(chunk_data)
+                            # Extract token content
+                            choices = chunk.get("choices", [])
+                            if choices and len(choices) > 0:
+                                delta = choices[0].get("delta", {})
+                                content = delta.get("content", "")
+                                if content:
+                                    yield content
+                        except json.JSONDecodeError:
+                            logger.warning(f"Failed to parse chunk: {chunk_data}")
+                            continue
+                            
+        except httpx.HTTPError as e:
+            logger.error(f"Streaming chat API error: {e}")
+            raise RuntimeError(f"LLM streaming chat completion failed: {e}")
     
     async def close(self) -> None:
         """Close the client."""
